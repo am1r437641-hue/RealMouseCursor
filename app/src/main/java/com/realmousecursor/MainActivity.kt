@@ -1,6 +1,7 @@
 
 package com.realmousecursor
 
+import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -21,13 +22,97 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import rikka.shizuku.Shizuku
 
 class MainActivity : ComponentActivity() {
+
+    companion object {
+        private const val REQUEST_CODE = 1001
+    }
+
+    private var shizukuStatus by mutableStateOf("Checking Shizuku...")
+    private var shizukuGranted by mutableStateOf(false)
+
+    private val permissionListener =
+        Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
+            if (requestCode == REQUEST_CODE) {
+                if (grantResult == PackageManager.PERMISSION_GRANTED) {
+                    shizukuGranted = true
+                    shizukuStatus = "Shizuku permission granted"
+                } else {
+                    shizukuGranted = false
+                    shizukuStatus = "Shizuku permission denied"
+                }
+            }
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        Shizuku.addRequestPermissionResultListener(permissionListener)
+
         setContent {
-            CursorApp()
+            CursorApp(
+                shizukuStatus = shizukuStatus,
+                shizukuGranted = shizukuGranted,
+                onConnect = { connectShizuku() }
+            )
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshShizukuStatus()
+    }
+
+    private fun refreshShizukuStatus() {
+        if (!Shizuku.pingBinder()) {
+            shizukuGranted = false
+            shizukuStatus = "Shizuku service is not running"
+            return
+        }
+
+        try {
+            shizukuGranted =
+                Shizuku.checkSelfPermission() ==
+                    PackageManager.PERMISSION_GRANTED
+
+            shizukuStatus = if (shizukuGranted) {
+                "Connected - Permission granted"
+            } else {
+                "Connected - Permission required"
+            }
+        } catch (e: Exception) {
+            shizukuGranted = false
+            shizukuStatus = "Unable to check permission"
+        }
+    }
+
+    private fun connectShizuku() {
+        if (!Shizuku.pingBinder()) {
+            shizukuStatus = "Start Shizuku service first"
+            shizukuGranted = false
+            return
+        }
+
+        try {
+            if (Shizuku.checkSelfPermission() ==
+                PackageManager.PERMISSION_GRANTED
+            ) {
+                shizukuGranted = true
+                shizukuStatus = "Connected - Permission granted"
+            } else {
+                shizukuStatus = "Waiting for permission..."
+                Shizuku.requestPermission(REQUEST_CODE)
+            }
+        } catch (e: Exception) {
+            shizukuStatus = "Connection error: ${e.message}"
+        }
+    }
+
+    override fun onDestroy() {
+        Shizuku.removeRequestPermissionResultListener(permissionListener)
+        super.onDestroy()
     }
 }
 
@@ -57,7 +142,11 @@ private val cursorStyles = listOf(
 )
 
 @Composable
-fun CursorApp() {
+fun CursorApp(
+    shizukuStatus: String,
+    shizukuGranted: Boolean,
+    onConnect: () -> Unit
+) {
     var selectedStyle by remember { mutableStateOf("Classic Arrow") }
     var selectedColor by remember { mutableStateOf(Color.White) }
     var selectedColorName by remember { mutableStateOf("White") }
@@ -160,6 +249,7 @@ fun CursorApp() {
                         color = Color.White,
                         modifier = Modifier.weight(1f)
                     )
+
                     RadioButton(
                         selected = selectedStyle == style,
                         onClick = { selectedStyle = style }
@@ -250,13 +340,52 @@ fun CursorApp() {
                 )
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(24.dp))
 
-            Text(
-                "Shizuku integration: Next step",
-                color = Color.Gray,
-                fontSize = 12.sp
-            )
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = Color(0xFF1B1D25)
+                ),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        "SHIZUKU CONNECTION",
+                        color = Color(0xFFB69CFF),
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    Spacer(Modifier.height(12.dp))
+
+                    Text(
+                        shizukuStatus,
+                        color = if (shizukuGranted)
+                            Color(0xFF4CAF50)
+                        else Color.LightGray,
+                        fontSize = 13.sp
+                    )
+
+                    Spacer(Modifier.height(14.dp))
+
+                    Button(
+                        onClick = onConnect,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            if (shizukuGranted)
+                                "CHECK CONNECTION"
+                            else
+                                "CONNECT SHIZUKU"
+                        )
+                    }
+                }
+            }
 
             Spacer(Modifier.height(20.dp))
         }
@@ -293,6 +422,7 @@ fun SettingRow(
             color = Color.White,
             modifier = Modifier.weight(1f)
         )
+
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange
