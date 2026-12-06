@@ -37,4 +37,4 @@ jobs:
         with:
           name: RealMouseCursor-APK
           path: app/build/outputs/apk/debug/app-debug.apk
-
+          
