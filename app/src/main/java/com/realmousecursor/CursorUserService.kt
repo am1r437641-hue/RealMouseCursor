@@ -10,4 +10,8 @@ class CursorUserService : ICursorService.Stub() {
     override fun isServiceAlive(): Boolean {
         return true
     }
+
+    override fun destroy() {
+        System.exit(0)
+    }
 }
