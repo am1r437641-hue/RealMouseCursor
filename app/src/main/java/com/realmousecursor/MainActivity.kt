@@ -22,6 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -47,12 +48,11 @@ class MainActivity : ComponentActivity() {
     private val permissionListener =
         Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
             if (requestCode == REQUEST_CODE) {
-                if (grantResult == PackageManager.PERMISSION_GRANTED) {
-                    shizukuGranted = true
-                    shizukuStatus = "Shizuku permission granted"
+                shizukuGranted = grantResult == PackageManager.PERMISSION_GRANTED
+                shizukuStatus = if (shizukuGranted) {
+                    "Shizuku permission granted"
                 } else {
-                    shizukuGranted = false
-                    shizukuStatus = "Shizuku permission denied"
+                    "Shizuku permission denied"
                 }
             }
         }
@@ -98,8 +98,8 @@ class MainActivity : ComponentActivity() {
 
     private fun connectShizuku() {
         if (!Shizuku.pingBinder()) {
-            shizukuStatus = "Start Shizuku service first"
             shizukuGranted = false
+            shizukuStatus = "Start Shizuku service first"
             return
         }
 
@@ -139,12 +139,8 @@ private val cursorColorNames = listOf(
 )
 
 private val cursorStyles = listOf(
-    "Classic Arrow",
-    "Neon Arrow",
-    "Hand Pointer",
-    "Crosshair",
-    "Glow Dot",
-    "Diamond"
+    "Classic Arrow", "Neon Arrow", "Hand Pointer",
+    "Crosshair", "Glow Dot", "Diamond"
 )
 
 @Composable
@@ -153,12 +149,15 @@ fun RealMouseCursorApp(
     shizukuGranted: Boolean,
     onConnect: () -> Unit
 ) {
+    val context = LocalContext.current
+
     var selectedStyle by remember { mutableStateOf("Classic Arrow") }
     var selectedColorIndex by remember { mutableIntStateOf(0) }
     var cursorSize by remember { mutableFloatStateOf(32f) }
     var outlineEnabled by remember { mutableStateOf(true) }
     var whiteOutline by remember { mutableStateOf(false) }
-    var applyMessage by remember { mutableStateOf("") }
+    var diagnostic by remember { mutableStateOf<PointerTest.Result?>(null) }
+    var diagnosticError by remember { mutableStateOf("") }
 
     val selectedColor = cursorColors[selectedColorIndex]
 
@@ -176,7 +175,7 @@ fun RealMouseCursorApp(
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        colors = listOf(Color(0xFF0D1C35), Navy, Color(0xFF070B15))
+                        listOf(Color(0xFF0D1C35), Navy, Color(0xFF070B15))
                     )
                 )
         ) {
@@ -200,22 +199,17 @@ fun RealMouseCursorApp(
                 )
 
                 Spacer(Modifier.height(24.dp))
-
                 SectionTitle("CURSOR STYLE", "Choose your pointer design")
 
                 cursorStyles.forEach { style ->
                     StyleOption(
                         title = style,
                         selected = selectedStyle == style,
-                        onClick = {
-                            selectedStyle = style
-                            applyMessage = ""
-                        }
+                        onClick = { selectedStyle = style }
                     )
                 }
 
                 Spacer(Modifier.height(22.dp))
-
                 SectionTitle("CURSOR COLOR", "Select a color for your pointer")
 
                 Text(
@@ -229,8 +223,7 @@ fun RealMouseCursorApp(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     cursorColors.forEachIndexed { index, color ->
                         Box(
@@ -239,106 +232,50 @@ fun RealMouseCursorApp(
                                 .clip(CircleShape)
                                 .background(color)
                                 .border(
-                                    width = if (selectedColorIndex == index) 3.dp else 1.dp,
-                                    color = if (selectedColorIndex == index)
+                                    if (selectedColorIndex == index) 3.dp else 1.dp,
+                                    if (selectedColorIndex == index)
                                         ElectricBlue else Color(0xFF52627A),
-                                    shape = CircleShape
+                                    CircleShape
                                 )
-                                .clickable {
-                                    selectedColorIndex = index
-                                    applyMessage = ""
-                                }
+                                .clickable { selectedColorIndex = index }
                         )
                     }
                 }
 
                 Spacer(Modifier.height(24.dp))
-
                 SectionTitle("CURSOR SIZE", "Adjust pointer dimensions")
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("SIZE", color = Muted, fontSize = 12.sp)
-                    Text(
-                        "${cursorSize.toInt()} px",
-                        color = Silver,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
+                Text(
+                    "${cursorSize.toInt()} px",
+                    color = Silver,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                )
 
                 Slider(
                     value = cursorSize,
-                    onValueChange = {
-                        cursorSize = it
-                        applyMessage = ""
-                    },
+                    onValueChange = { cursorSize = it },
                     valueRange = 16f..64f,
                     colors = SliderDefaults.colors(
                         thumbColor = ElectricBlue,
-                        activeTrackColor = ElectricBlue,
-                        inactiveTrackColor = Color(0xFF34445D)
+                        activeTrackColor = ElectricBlue
                     )
                 )
 
                 Spacer(Modifier.height(18.dp))
-
                 SectionTitle("OUTLINE SETTINGS", "Fine-tune pointer visibility")
 
                 SettingRow(
-                    title = "Enable Outline",
-                    checked = outlineEnabled,
-                    onCheckedChange = {
-                        outlineEnabled = it
-                        applyMessage = ""
-                    }
-                )
+                    "Enable Outline",
+                    outlineEnabled
+                ) { outlineEnabled = it }
 
                 SettingRow(
-                    title = "White Outline",
-                    checked = whiteOutline,
-                    onCheckedChange = {
-                        whiteOutline = it
-                        applyMessage = ""
-                    }
-                )
+                    "White Outline",
+                    whiteOutline
+                ) { whiteOutline = it }
 
                 Spacer(Modifier.height(24.dp))
-
-                Button(
-                    onClick = {
-                        applyMessage =
-                            "Preview updated. System pointer application is not implemented yet."
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = ElectricBlue
-                    )
-                ) {
-                    Text(
-                        "APPLY SETTINGS",
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.sp
-                    )
-                }
-
-                if (applyMessage.isNotEmpty()) {
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        applyMessage,
-                        color = Color(0xFFFFD27A),
-                        fontSize = 12.sp
-                    )
-                }
-
-                Spacer(Modifier.height(26.dp))
 
                 ShizukuCard(
                     status = shizukuStatus,
@@ -346,10 +283,27 @@ fun RealMouseCursorApp(
                     onConnect = onConnect
                 )
 
+                Spacer(Modifier.height(22.dp))
+
+                DiagnosticCard(
+                    result = diagnostic,
+                    error = diagnosticError,
+                    onRun = {
+                        try {
+                            diagnostic = PointerTest.inspect(context)
+                            diagnosticError = ""
+                        } catch (e: Exception) {
+                            diagnostic = null
+                            diagnosticError =
+                                "${e.javaClass.simpleName}: ${e.message}"
+                        }
+                    }
+                )
+
                 Spacer(Modifier.height(24.dp))
 
                 Text(
-                    "REAL MOUSE CURSOR  •  VERSION 1.0",
+                    "REAL MOUSE CURSOR • VERSION 1.0",
                     color = Color(0xFF65758D),
                     fontSize = 10.sp,
                     letterSpacing = 1.2.sp
@@ -361,20 +315,13 @@ fun RealMouseCursorApp(
 
 @Composable
 private fun ImageHeader() {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.fillMaxWidth()
-    ) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Image(
-            painter = painterResource(id = R.drawable.rmc_in_app_logo),
+            painter = painterResource(R.drawable.rmc_in_app_logo),
             contentDescription = "Real Mouse Cursor logo",
-            modifier = Modifier
-                .height(116.dp)
-                .width(124.dp),
+            modifier = Modifier.size(width = 124.dp, height = 116.dp),
             contentScale = ContentScale.Fit
         )
-
-        Spacer(Modifier.height(8.dp))
 
         Text(
             "REAL MOUSE CURSOR",
@@ -388,8 +335,7 @@ private fun ImageHeader() {
             "PRECISION • CONTROL • STYLE",
             color = ElectricBlue,
             fontSize = 10.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 1.8.sp
+            fontWeight = FontWeight.Bold
         )
     }
 }
@@ -405,10 +351,9 @@ private fun PreviewCard(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
-        color = Panel.copy(alpha = 0.96f),
+        color = Panel,
         border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            Color(0xFF29466B)
+            1.dp, Color(0xFF29466B)
         )
     ) {
         Column(
@@ -419,8 +364,7 @@ private fun PreviewCard(
                 "LIVE PREVIEW",
                 color = ElectricBlue,
                 fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 2.sp
+                fontWeight = FontWeight.Bold
             )
 
             Spacer(Modifier.height(18.dp))
@@ -430,11 +374,7 @@ private fun PreviewCard(
                     .fillMaxWidth()
                     .height(112.dp)
                     .clip(RoundedCornerShape(16.dp))
-                    .background(
-                        Brush.linearGradient(
-                            listOf(Color(0xFF172943), Color(0xFF0B1425))
-                        )
-                    ),
+                    .background(Color(0xFF172943)),
                 contentAlignment = Alignment.Center
             ) {
                 val glyph = when (style) {
@@ -442,12 +382,11 @@ private fun PreviewCard(
                     "Crosshair" -> "✛"
                     "Glow Dot" -> "●"
                     "Diamond" -> "◆"
-                    "Neon Arrow" -> "➤"
                     else -> "➤"
                 }
 
                 Text(
-                    text = glyph,
+                    glyph,
                     color = if (outlineEnabled && whiteOutline) Color.White else color,
                     fontSize = size.sp,
                     fontWeight = FontWeight.Bold
@@ -455,16 +394,9 @@ private fun PreviewCard(
             }
 
             Spacer(Modifier.height(14.dp))
-
+            Text(style, color = Silver, fontWeight = FontWeight.SemiBold)
             Text(
-                style,
-                color = Silver,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 14.sp
-            )
-
-            Text(
-                "${size.toInt()} px  •  ${if (outlineEnabled) "Outline ON" else "Outline OFF"}",
+                "${size.toInt()} px • ${if (outlineEnabled) "Outline ON" else "Outline OFF"}",
                 color = Muted,
                 fontSize = 11.sp
             )
@@ -483,8 +415,7 @@ private fun SectionTitle(title: String, subtitle: String) {
             title,
             color = Silver,
             fontSize = 15.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 0.8.sp
+            fontWeight = FontWeight.Bold
         )
         Spacer(Modifier.height(3.dp))
         Text(subtitle, color = Muted, fontSize = 11.sp)
@@ -505,8 +436,7 @@ private fun StyleOption(
             .background(if (selected) PanelSelected else Panel)
             .border(
                 1.dp,
-                if (selected) ElectricBlue.copy(alpha = 0.8f)
-                else Color(0xFF26364D),
+                if (selected) ElectricBlue else Color(0xFF26364D),
                 RoundedCornerShape(13.dp)
             )
             .clickable(onClick = onClick)
@@ -515,18 +445,14 @@ private fun StyleOption(
     ) {
         Text(
             title,
-            color = if (selected) Color.White else Silver,
-            modifier = Modifier.weight(1f),
-            fontSize = 14.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+            color = Silver,
+            modifier = Modifier.weight(1f)
         )
-
         RadioButton(
             selected = selected,
             onClick = onClick,
             colors = RadioButtonDefaults.colors(
-                selectedColor = ElectricBlue,
-                unselectedColor = Muted
+                selectedColor = ElectricBlue
             )
         )
     }
@@ -547,21 +473,13 @@ private fun SettingRow(
             .padding(horizontal = 15.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            title,
-            color = Silver,
-            modifier = Modifier.weight(1f),
-            fontSize = 14.sp
-        )
-
+        Text(title, color = Silver, modifier = Modifier.weight(1f))
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = Color.White,
-                checkedTrackColor = ElectricBlue,
-                uncheckedThumbColor = Silver,
-                uncheckedTrackColor = Color(0xFF34445D)
+                checkedTrackColor = ElectricBlue
             )
         )
     }
@@ -578,26 +496,21 @@ private fun ShizukuCard(
         shape = RoundedCornerShape(20.dp),
         color = Panel,
         border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            Color(0xFF29466B)
+            1.dp, Color(0xFF29466B)
         )
     ) {
-        Column(
-            modifier = Modifier.padding(18.dp)
-        ) {
+        Column(Modifier.padding(18.dp)) {
             Text(
                 "SHIZUKU CONNECTION",
                 color = ElectricBlue,
-                fontWeight = FontWeight.Bold,
-                fontSize = 13.sp,
-                letterSpacing = 1.sp
+                fontWeight = FontWeight.Bold
             )
 
             Spacer(Modifier.height(12.dp))
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    modifier = Modifier
+                    Modifier
                         .size(9.dp)
                         .clip(CircleShape)
                         .background(
@@ -605,36 +518,104 @@ private fun ShizukuCard(
                             else Color(0xFFFFB74D)
                         )
                 )
-
                 Spacer(Modifier.width(9.dp))
-
-                Text(
-                    status,
-                    color = Silver,
-                    fontSize = 12.sp
-                )
+                Text(status, color = Silver, fontSize = 12.sp)
             }
 
             Spacer(Modifier.height(15.dp))
 
             OutlinedButton(
                 onClick = onConnect,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(49.dp),
-                shape = RoundedCornerShape(13.dp),
+                modifier = Modifier.fillMaxWidth(),
                 border = androidx.compose.foundation.BorderStroke(
-                    1.dp,
-                    ElectricBlue
+                    1.dp, ElectricBlue
                 )
             ) {
                 Text(
                     if (granted) "CHECK CONNECTION" else "CONNECT SHIZUKU",
-                    color = Silver,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp
+                    color = Silver
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun DiagnosticCard(
+    result: PointerTest.Result?,
+    error: String,
+    onRun: () -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = Panel,
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp, ElectricBlue.copy(alpha = 0.6f)
+        )
+    ) {
+        Column(Modifier.padding(18.dp)) {
+            Text(
+                "SYSTEM POINTER DIAGNOSTIC",
+                color = ElectricBlue,
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp
+            )
+
+            Spacer(Modifier.height(8.dp))
+
+            Text(
+                "Inspect Android pointer APIs on this device.",
+                color = Muted,
+                fontSize = 11.sp
+            )
+
+            Spacer(Modifier.height(14.dp))
+
+            Button(
+                onClick = onRun,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("RUN DIAGNOSTIC")
+            }
+
+            if (error.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                Text(error, color = Color(0xFFFF7777), fontSize = 12.sp)
+            }
+
+            result?.let {
+                Spacer(Modifier.height(14.dp))
+                DiagnosticLine("Android SDK", it.sdk.toString())
+                DiagnosticLine("InputManager", it.inputManagerFound.toString())
+                DiagnosticLine("PointerIcon method", it.pointerIconFound.toString())
+                DiagnosticLine(
+                    "Custom pointer method",
+                    it.customPointerMethodFound.toString()
+                )
+                Text(
+                    it.details,
+                    color = Muted,
+                    fontSize = 10.sp
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DiagnosticLine(label: String, value: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(label, color = Silver, fontSize = 12.sp)
+        Text(
+            value,
+            color = if (value == "true") Color(0xFF42D392) else Color(0xFFFFB74D),
+            fontSize = 12.sp
+        )
     }
 }
