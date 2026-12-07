@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,11 +19,21 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import rikka.shizuku.Shizuku
+
+private val Navy = Color(0xFF080F20)
+private val Panel = Color(0xFF111D33)
+private val PanelSelected = Color(0xFF172D4D)
+private val ElectricBlue = Color(0xFF168BFF)
+private val Silver = Color(0xFFD8E2F0)
+private val Muted = Color(0xFF8FA2BC)
 
 class MainActivity : ComponentActivity() {
 
@@ -48,11 +59,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
         Shizuku.addRequestPermissionResultListener(permissionListener)
 
         setContent {
-            CursorApp(
+            RealMouseCursorApp(
                 shizukuStatus = shizukuStatus,
                 shizukuGranted = shizukuGranted,
                 onConnect = { connectShizuku() }
@@ -74,9 +84,7 @@ class MainActivity : ComponentActivity() {
 
         try {
             shizukuGranted =
-                Shizuku.checkSelfPermission() ==
-                    PackageManager.PERMISSION_GRANTED
-
+                Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
             shizukuStatus = if (shizukuGranted) {
                 "Connected - Permission granted"
             } else {
@@ -96,9 +104,7 @@ class MainActivity : ComponentActivity() {
         }
 
         try {
-            if (Shizuku.checkSelfPermission() ==
-                PackageManager.PERMISSION_GRANTED
-            ) {
+            if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) {
                 shizukuGranted = true
                 shizukuStatus = "Connected - Permission granted"
             } else {
@@ -119,12 +125,12 @@ class MainActivity : ComponentActivity() {
 private val cursorColors = listOf(
     Color.White,
     Color.Black,
-    Color.Red,
-    Color.Blue,
-    Color(0xFF9C27B0),
-    Color(0xFF4CAF50),
-    Color(0xFFFFEB3B),
-    Color(0xFF00BCD4)
+    Color(0xFFFF4D5E),
+    Color(0xFF168BFF),
+    Color(0xFFB56CFF),
+    Color(0xFF42D392),
+    Color(0xFFFFD84D),
+    Color(0xFF35D5E8)
 )
 
 private val cursorColorNames = listOf(
@@ -142,271 +148,392 @@ private val cursorStyles = listOf(
 )
 
 @Composable
-fun CursorApp(
+fun RealMouseCursorApp(
     shizukuStatus: String,
     shizukuGranted: Boolean,
     onConnect: () -> Unit
 ) {
     var selectedStyle by remember { mutableStateOf("Classic Arrow") }
-    var selectedColor by remember { mutableStateOf(Color.White) }
-    var selectedColorName by remember { mutableStateOf("White") }
+    var selectedColorIndex by remember { mutableIntStateOf(0) }
     var cursorSize by remember { mutableFloatStateOf(32f) }
     var outlineEnabled by remember { mutableStateOf(true) }
     var whiteOutline by remember { mutableStateOf(false) }
+    var applyMessage by remember { mutableStateOf("") }
+
+    val selectedColor = cursorColors[selectedColorIndex]
 
     MaterialTheme(
         colorScheme = darkColorScheme(
-            primary = Color(0xFF7C4DFF),
-            background = Color(0xFF101116),
-            surface = Color(0xFF1B1D25)
+            primary = ElectricBlue,
+            onPrimary = Color.White,
+            background = Navy,
+            surface = Panel,
+            onSurface = Silver
         )
     ) {
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(0xFF101116))
-                .verticalScroll(rememberScrollState())
-                .padding(20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                "REAL MOUSE CURSOR",
-                fontSize = 25.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color.White
-            )
-
-            Spacer(Modifier.height(6.dp))
-
-            Text(
-                "Customize your mouse pointer",
-                color = Color.LightGray,
-                fontSize = 14.sp
-            )
-
-            Spacer(Modifier.height(24.dp))
-
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = Color(0xFF1B1D25)
-                ),
-                shape = RoundedCornerShape(18.dp)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text("LIVE PREVIEW", color = Color.Gray)
-
-                    Spacer(Modifier.height(18.dp))
-
-                    Text(
-                        text = when (selectedStyle) {
-                            "Hand Pointer" -> "☝"
-                            "Crosshair" -> "✛"
-                            "Glow Dot" -> "●"
-                            "Diamond" -> "◆"
-                            else -> "➤"
-                        },
-                        color = selectedColor,
-                        fontSize = cursorSize.sp
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(Color(0xFF0D1C35), Navy, Color(0xFF070B15))
                     )
+                )
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 18.dp, vertical = 22.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                ImageHeader()
 
-                    Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(22.dp))
 
-                    Text(
-                        selectedStyle,
-                        color = Color.White,
-                        fontWeight = FontWeight.Medium
+                PreviewCard(
+                    style = selectedStyle,
+                    color = selectedColor,
+                    size = cursorSize,
+                    outlineEnabled = outlineEnabled,
+                    whiteOutline = whiteOutline
+                )
+
+                Spacer(Modifier.height(24.dp))
+
+                SectionTitle("CURSOR STYLE", "Choose your pointer design")
+
+                cursorStyles.forEach { style ->
+                    StyleOption(
+                        title = style,
+                        selected = selectedStyle == style,
+                        onClick = {
+                            selectedStyle = style
+                            applyMessage = ""
+                        }
                     )
                 }
-            }
 
-            Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(22.dp))
 
-            SectionTitle("CURSOR STYLE")
+                SectionTitle("CURSOR COLOR", "Select a color for your pointer")
 
-            cursorStyles.forEach { style ->
+                Text(
+                    cursorColorNames[selectedColorIndex],
+                    color = Silver,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+
+                Spacer(Modifier.height(13.dp))
+
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(
-                            if (selectedStyle == style)
-                                Color(0xFF302653)
-                            else Color(0xFF1B1D25)
-                        )
-                        .clickable { selectedStyle = style }
-                        .padding(15.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        style,
-                        color = Color.White,
-                        modifier = Modifier.weight(1f)
-                    )
-
-                    RadioButton(
-                        selected = selectedStyle == style,
-                        onClick = { selectedStyle = style }
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(22.dp))
-
-            SectionTitle("CURSOR COLOR")
-
-            Text(
-                selectedColorName,
-                color = Color.LightGray,
-                modifier = Modifier.padding(vertical = 10.dp)
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                cursorColors.forEachIndexed { index, color ->
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(color)
-                            .border(
-                                width = if (selectedColor == color) 3.dp else 1.dp,
-                                color = if (selectedColor == color)
-                                    Color(0xFF7C4DFF)
-                                else Color.Gray,
-                                shape = CircleShape
-                            )
-                            .clickable {
-                                selectedColor = color
-                                selectedColorName = cursorColorNames[index]
-                            }
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(24.dp))
-
-            SectionTitle("CURSOR SIZE")
-
-            Text(
-                "${cursorSize.toInt()} px",
-                color = Color.White,
-                fontSize = 18.sp
-            )
-
-            Slider(
-                value = cursorSize,
-                onValueChange = { cursorSize = it },
-                valueRange = 16f..64f
-            )
-
-            Spacer(Modifier.height(16.dp))
-
-            SectionTitle("OUTLINE SETTINGS")
-
-            SettingRow(
-                title = "Enable Outline",
-                checked = outlineEnabled,
-                onCheckedChange = { outlineEnabled = it }
-            )
-
-            SettingRow(
-                title = "White Outline",
-                checked = whiteOutline,
-                onCheckedChange = { whiteOutline = it }
-            )
-
-            Spacer(Modifier.height(24.dp))
-
-            Button(
-                onClick = { },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(54.dp),
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                Text(
-                    "APPLY SETTINGS",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-
-            Spacer(Modifier.height(24.dp))
-
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = Color(0xFF1B1D25)
-                ),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        "SHIZUKU CONNECTION",
-                        color = Color(0xFFB69CFF),
-                        fontWeight = FontWeight.Bold
-                    )
-
-                    Spacer(Modifier.height(12.dp))
-
-                    Text(
-                        shizukuStatus,
-                        color = if (shizukuGranted)
-                            Color(0xFF4CAF50)
-                        else Color.LightGray,
-                        fontSize = 13.sp
-                    )
-
-                    Spacer(Modifier.height(14.dp))
-
-                    Button(
-                        onClick = onConnect,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            if (shizukuGranted)
-                                "CHECK CONNECTION"
-                            else
-                                "CONNECT SHIZUKU"
+                    cursorColors.forEachIndexed { index, color ->
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(color)
+                                .border(
+                                    width = if (selectedColorIndex == index) 3.dp else 1.dp,
+                                    color = if (selectedColorIndex == index)
+                                        ElectricBlue else Color(0xFF52627A),
+                                    shape = CircleShape
+                                )
+                                .clickable {
+                                    selectedColorIndex = index
+                                    applyMessage = ""
+                                }
                         )
                     }
                 }
-            }
 
-            Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(24.dp))
+
+                SectionTitle("CURSOR SIZE", "Adjust pointer dimensions")
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("SIZE", color = Muted, fontSize = 12.sp)
+                    Text(
+                        "${cursorSize.toInt()} px",
+                        color = Silver,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                Slider(
+                    value = cursorSize,
+                    onValueChange = {
+                        cursorSize = it
+                        applyMessage = ""
+                    },
+                    valueRange = 16f..64f,
+                    colors = SliderDefaults.colors(
+                        thumbColor = ElectricBlue,
+                        activeTrackColor = ElectricBlue,
+                        inactiveTrackColor = Color(0xFF34445D)
+                    )
+                )
+
+                Spacer(Modifier.height(18.dp))
+
+                SectionTitle("OUTLINE SETTINGS", "Fine-tune pointer visibility")
+
+                SettingRow(
+                    title = "Enable Outline",
+                    checked = outlineEnabled,
+                    onCheckedChange = {
+                        outlineEnabled = it
+                        applyMessage = ""
+                    }
+                )
+
+                SettingRow(
+                    title = "White Outline",
+                    checked = whiteOutline,
+                    onCheckedChange = {
+                        whiteOutline = it
+                        applyMessage = ""
+                    }
+                )
+
+                Spacer(Modifier.height(24.dp))
+
+                Button(
+                    onClick = {
+                        applyMessage =
+                            "Preview updated. System pointer application is not implemented yet."
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = ElectricBlue
+                    )
+                ) {
+                    Text(
+                        "APPLY SETTINGS",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.sp
+                    )
+                }
+
+                if (applyMessage.isNotEmpty()) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        applyMessage,
+                        color = Color(0xFFFFD27A),
+                        fontSize = 12.sp
+                    )
+                }
+
+                Spacer(Modifier.height(26.dp))
+
+                ShizukuCard(
+                    status = shizukuStatus,
+                    granted = shizukuGranted,
+                    onConnect = onConnect
+                )
+
+                Spacer(Modifier.height(24.dp))
+
+                Text(
+                    "REAL MOUSE CURSOR  •  VERSION 1.0",
+                    color = Color(0xFF65758D),
+                    fontSize = 10.sp,
+                    letterSpacing = 1.2.sp
+                )
+            }
         }
     }
 }
 
 @Composable
-fun SectionTitle(title: String) {
-    Text(
-        title,
-        color = Color(0xFFB69CFF),
-        fontSize = 16.sp,
-        fontWeight = FontWeight.Bold,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = 10.dp)
-    )
+private fun ImageHeader() {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Image(
+            painter = painterResource(id = R.drawable.rmc_in_app_logo),
+            contentDescription = "Real Mouse Cursor logo",
+            modifier = Modifier
+                .height(116.dp)
+                .width(124.dp),
+            contentScale = ContentScale.Fit
+        )
+
+        Spacer(Modifier.height(8.dp))
+
+        Text(
+            "REAL MOUSE CURSOR",
+            color = Silver,
+            fontSize = 23.sp,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = 1.4.sp
+        )
+
+        Text(
+            "PRECISION • CONTROL • STYLE",
+            color = ElectricBlue,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.8.sp
+        )
+    }
 }
 
 @Composable
-fun SettingRow(
+private fun PreviewCard(
+    style: String,
+    color: Color,
+    size: Float,
+    outlineEnabled: Boolean,
+    whiteOutline: Boolean
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        color = Panel.copy(alpha = 0.96f),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            Color(0xFF29466B)
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                "LIVE PREVIEW",
+                color = ElectricBlue,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 2.sp
+            )
+
+            Spacer(Modifier.height(18.dp))
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(112.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(
+                        Brush.linearGradient(
+                            listOf(Color(0xFF172943), Color(0xFF0B1425))
+                        )
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                val glyph = when (style) {
+                    "Hand Pointer" -> "☝"
+                    "Crosshair" -> "✛"
+                    "Glow Dot" -> "●"
+                    "Diamond" -> "◆"
+                    "Neon Arrow" -> "➤"
+                    else -> "➤"
+                }
+
+                Text(
+                    text = glyph,
+                    color = if (outlineEnabled && whiteOutline) Color.White else color,
+                    fontSize = size.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            Spacer(Modifier.height(14.dp))
+
+            Text(
+                style,
+                color = Silver,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 14.sp
+            )
+
+            Text(
+                "${size.toInt()} px  •  ${if (outlineEnabled) "Outline ON" else "Outline OFF"}",
+                color = Muted,
+                fontSize = 11.sp
+            )
+        }
+    }
+}
+
+@Composable
+private fun SectionTitle(title: String, subtitle: String) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 12.dp)
+    ) {
+        Text(
+            title,
+            color = Silver,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.8.sp
+        )
+        Spacer(Modifier.height(3.dp))
+        Text(subtitle, color = Muted, fontSize = 11.sp)
+    }
+}
+
+@Composable
+private fun StyleOption(
+    title: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+            .clip(RoundedCornerShape(13.dp))
+            .background(if (selected) PanelSelected else Panel)
+            .border(
+                1.dp,
+                if (selected) ElectricBlue.copy(alpha = 0.8f)
+                else Color(0xFF26364D),
+                RoundedCornerShape(13.dp)
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 15.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            title,
+            color = if (selected) Color.White else Silver,
+            modifier = Modifier.weight(1f),
+            fontSize = 14.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+        )
+
+        RadioButton(
+            selected = selected,
+            onClick = onClick,
+            colors = RadioButtonDefaults.colors(
+                selectedColor = ElectricBlue,
+                unselectedColor = Muted
+            )
+        )
+    }
+}
+
+@Composable
+private fun SettingRow(
     title: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
@@ -414,18 +541,100 @@ fun SettingRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 5.dp),
+            .padding(vertical = 5.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(Panel)
+            .padding(horizontal = 15.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             title,
-            color = Color.White,
-            modifier = Modifier.weight(1f)
+            color = Silver,
+            modifier = Modifier.weight(1f),
+            fontSize = 14.sp
         )
 
         Switch(
             checked = checked,
-            onCheckedChange = onCheckedChange
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.White,
+                checkedTrackColor = ElectricBlue,
+                uncheckedThumbColor = Silver,
+                uncheckedTrackColor = Color(0xFF34445D)
+            )
         )
+    }
+}
+
+@Composable
+private fun ShizukuCard(
+    status: String,
+    granted: Boolean,
+    onConnect: () -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = Panel,
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            Color(0xFF29466B)
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(18.dp)
+        ) {
+            Text(
+                "SHIZUKU CONNECTION",
+                color = ElectricBlue,
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp,
+                letterSpacing = 1.sp
+            )
+
+            Spacer(Modifier.height(12.dp))
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(9.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (granted) Color(0xFF42D392)
+                            else Color(0xFFFFB74D)
+                        )
+                )
+
+                Spacer(Modifier.width(9.dp))
+
+                Text(
+                    status,
+                    color = Silver,
+                    fontSize = 12.sp
+                )
+            }
+
+            Spacer(Modifier.height(15.dp))
+
+            OutlinedButton(
+                onClick = onConnect,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(49.dp),
+                shape = RoundedCornerShape(13.dp),
+                border = androidx.compose.foundation.BorderStroke(
+                    1.dp,
+                    ElectricBlue
+                )
+            ) {
+                Text(
+                    if (granted) "CHECK CONNECTION" else "CONNECT SHIZUKU",
+                    color = Silver,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp
+                )
+            }
+        }
     }
 }
