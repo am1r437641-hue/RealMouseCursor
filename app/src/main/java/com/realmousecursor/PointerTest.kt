@@ -5,7 +5,6 @@ import android.content.Context
 import android.hardware.input.InputManager
 import android.os.Build
 import android.view.PointerIcon
-import java.lang.reflect.Method
 
 object PointerTest {
 
@@ -18,41 +17,48 @@ object PointerTest {
     )
 
     fun inspect(context: Context): Result {
-        val managerFound = try {
+
+        val inputService = try {
             context.getSystemService(Context.INPUT_SERVICE)
-                is InputManager
         } catch (e: Exception) {
-            false
+            null
         }
 
-        val iconFound = try {
-            PointerIcon::class.java
-                .getDeclaredMethod("getSystemIcon", Context::class.java, Int::class.javaPrimitiveType)
+        val managerFound: Boolean =
+            inputService is InputManager
+
+        val iconFound: Boolean = try {
+            PointerIcon::class.java.getDeclaredMethod(
+                "getSystemIcon",
+                Context::class.java,
+                Int::class.javaPrimitiveType
+            )
             true
         } catch (e: Exception) {
             false
         }
 
-        val customMethod = findCustomPointerMethod()
+        val customMethod = try {
+            InputManager::class.java.methods.firstOrNull { method ->
+                method.name.contains("CustomPointer", ignoreCase = true) ||
+                    method.name.contains("PointerIcon", ignoreCase = true)
+            }
+        } catch (e: Exception) {
+            null
+        }
+
+        val customFound: Boolean = customMethod != null
+
+        val methodDetails: String =
+            customMethod?.toGenericString()
+                ?: "No public custom pointer method found"
 
         return Result(
             sdk = Build.VERSION.SDK_INT,
             inputManagerFound = managerFound,
             pointerIconFound = iconFound,
-            customPointerMethodFound = customMethod != null,
-            details = customMethod?.toGenericString()
-                ?: "No public custom pointer method found"
+            customPointerMethodFound = customFound,
+            details = methodDetails
         )
-    }
-
-    private fun findCustomPointerMethod(): Method? {
-        return try {
-            InputManager::class.java.methods.firstOrNull {
-                it.name.contains("CustomPointer", ignoreCase = true) ||
-                    it.name.contains("PointerIcon", ignoreCase = true)
-            }
-        } catch (e: Exception) {
-            null
-        }
     }
 }
