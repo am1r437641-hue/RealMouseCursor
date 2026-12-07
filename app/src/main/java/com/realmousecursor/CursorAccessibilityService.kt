@@ -79,6 +79,12 @@ class CursorAccessibilityService : AccessibilityService() {
         )
     }
 
+override fun onAccessibilityEvent(
+    event: android.view.accessibility.AccessibilityEvent?
+) {
+    // No accessibility events are required for mouse tracking.
+}
+
     override fun onInterrupt() {
         Log.w(TAG, "Accessibility service interrupted")
     }
